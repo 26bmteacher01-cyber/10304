@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>수행체크</title>
+<meta name="claude:search" content="수행체크: 중학교 1~3학년용 수행평가 조회 앱. 날짜를 입력하면 그날의 과목, 범위, 준비물을 확인하고, 관리자는 일정을 직접 등록, 수정, 삭제한다.">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3f1;--card:#fff;--ink:#1d2b3a;--sub:#5d6b78;--line:#d5dfdc;--g1:#1f8a5b;--g2:#b77900;--g3:#c8455a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14201e;--card:#1c2b29;--ink:#e8f0ee;--sub:#9db0ad;--line:#31433f;--g1:#4cc38a;--g2:#e8b13c;--g3:#f07a8c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14201e;--card:#1c2b29;--ink:#e8f0ee;--sub:#9db0ad;--line:#31433f;--g1:#4cc38a;--g2:#e8b13c;--g3:#f07a8c}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 'IBM Plex Sans KR',sans-serif}
+main{max-width:920px;margin:auto;padding:20px 14px 40px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+h1,h2,h3,.num{font-family:'Jua',sans-serif;font-weight:400;margin:0}
+h1{font-size:1.8rem}h2{font-size:1.25rem}
+button,input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:44px}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--g2);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+#filter{display:flex;background:var(--card);border-radius:99px;padding:4px}
+#filter button{border:0;border-radius:99px;min-height:36px;padding:4px 14px}
+#filter button[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.box{background:var(--card);border-radius:18px;padding:18px}
+/* 일력 */
+.pad{display:grid;grid-template-columns:auto 1fr auto;align-items:center;text-align:center;border-top:14px solid var(--g3);gap:8px}
+.num{font-size:4rem;line-height:1.1}
+.pad button{font-size:1.4rem;width:48px}
+.pick{grid-column:1/-1;display:grid;gap:8px}
+.badge{display:inline-block;border-radius:99px;padding:1px 10px;font-size:.8rem;font-weight:600;background:var(--c,var(--ink));color:var(--card);white-space:nowrap}
+.g1{--c:var(--g1)}.g2{--c:var(--g2)}.g3{--c:var(--g3)}
+article{border:2px solid var(--c);border-radius:14px;padding:14px;margin-top:12px}
+article h3{font-size:1.35rem}
+dl{margin:8px 0}dt{color:var(--sub);font-size:.85rem;margin-top:8px}
+dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.item{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:2px 10px;margin:2px 4px 2px 0}
+.next{display:grid;grid-template-columns:1fr auto;gap:8px;width:100%;text-align:left;margin-top:8px}
+.next small{display:block;color:var(--sub)}
+.muted{color:var(--sub);font-size:.85rem}
+.empty{text-align:center;color:var(--sub);padding:20px 0}
+input,select,textarea{width:100%;min-width:0}
+label{display:grid;gap:4px;margin-top:10px}
+summary{cursor:pointer;font-family:'Jua',sans-serif;font-size:1.2rem}
+#save{background:var(--ink);color:var(--card)}
+[hidden]{display:none!important}
+@media(min-width:800px){main{grid-template-columns:3fr 2fr;align-items:start}header,#admin,#my{grid-column:1/-1}.side{grid-column:2;grid-row:2/span 2}.pad{grid-column:1}#info{grid-column:1}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>수행체크</h1>
+  <div class="row" id="filter"></div>
+</header>
+<section class="box pad">
+  <button type="button" data-step="-1" aria-label="이전 날">‹</button>
+  <div id="big" aria-live="polite"></div>
+  <button type="button" data-step="1" aria-label="다음 날">›</button>
+  <div class="pick">
+    <input type="date" id="date" aria-label="날짜 입력">
+  </div>
+</section>
+<section class="box side"><h2>다가오는 수행평가</h2><div id="chips"></div></section>
+<section class="box" id="info" aria-live="polite"></section>
+<section class="box" id="my" hidden>
+  <h2>내 수행평가 결과</h2>
+  <p class="muted">여기에 적은 점수와 메모는 본인만 볼 수 있어요.</p>
+  <form id="rform">
+    <label>과목<select name="subject" required></select></label>
+    <label id="rOtherBox" hidden>과목 직접 입력<input name="other" maxlength="30"></label>
+    <label>평가 이름<input name="title" maxlength="50" placeholder="예: 영어 말하기"></label>
+    <label>받은 점수<input type="number" name="score" min="0" step="any" required></label>
+    <label>만점<input type="number" name="max" min="1" step="any" required></label>
+    <label>아쉬웠던 점<textarea name="memo" maxlength="300" rows="2" placeholder="예: 발표할 때 목소리가 작았음"></textarea></label>
+    <p><button id="rsave">결과 등록</button></p>
+    <p id="rmsg" class="muted" role="status"></p>
+  </form>
+  <div id="report" aria-live="polite"></div>
+</section>
+<details class="box" id="admin" hidden>
+  <summary>관리자: 일정 입력</summary>
+  <form id="form">
+    <label>날짜<input type="date" name="date" required></label>
+    <label>학년<select name="grade"><option value="1">1학년</option><option value="2">2학년</option><option value="3">3학년</option></select></label>
+    <label>과목<select name="subject" required><option value="">과목을 선택하세요</option><option>국어</option><option>영어</option><option>수학</option><option>과학</option><option>사회</option><option>미술</option><option>기가</option><option>체육</option><option>음악</option><option>정보</option><option>진로</option><option>기타</option></select></label>
+    <label id="otherBox" hidden>과목 직접 입력<input name="other" maxlength="30"></label>
+    <label>평가 범위<textarea name="range" required maxlength="1000" rows="3"></textarea></label>
+    <label>준비물 (쉼표로 구분)<textarea name="materials" maxlength="500" rows="2"></textarea></label>
+    <label>기타 안내 (교시, 채점 기준 등)<textarea name="note" maxlength="1000" rows="2"></textarea></label>
+    <p class="row"><button id="save">등록하기</button><button type="button" id="cancel" hidden>수정 취소</button></p>
+    <p id="msg" class="muted" role="status"></p>
+  </form>
+</details>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const toDate = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
+const t = new Date(), today = iso(t);
+const shift = (s,n) => { const d = toDate(s); d.setDate(d.getDate()+n); return iso(d); };
+const dday = s => { const n = Math.round((toDate(s)-toDate(today))/864e5); return n === 0 ? 'D-Day' : n > 0 ? 'D-'+n : '지남'; };
+const form = $('form');
+let grade = 0, events = [], col = null, isAdmin = false, editId = null, status = '불러오는 중이에요…';
+try { grade = Number(localStorage.getItem('grade')) || 0; } catch(e) {}
+$('date').value = today;
+
+const label = s => { const [y,m,d] = s.split('-').map(Number); return `${m}월 ${d}일 (${'일월화수목금토'[new Date(y,m-1,d).getDay()]})`; };
+
+function render(){
+  $('filter').innerHTML = ['전체','1학년','2학년','3학년'].map((n,i) =>
+    `<button type="button" data-g="${i}" aria-pressed="${i===grade}">${n}</button>`).join('');
+  const list = events.filter(e => !grade || e.grade === grade);
+  const upcoming = list.filter(e => e.date >= today).sort((a,b) => a.date.localeCompare(b.date) || a.grade-b.grade).slice(0,6);
+  $('chips').innerHTML = upcoming.map(e => `<button type="button" class="next" data-d="${esc(e.date)}">
+    <span>${esc(e.subject)}<small>${esc(label(e.date))}, ${Number(e.grade)}학년</small></span>
+    <span class="badge g${Number(e.grade)}">${dday(e.date)}</span></button>`).join('') || '<p class="empty">예정된 평가가 없어요.</p>';
+  const day = $('date').value;
+  if (day){
+    const d = toDate(day);
+    $('big').innerHTML = `<div>${d.getFullYear()}년 ${d.getMonth()+1}월</div><div class="num">${d.getDate()}</div><div>${'일월화수목금토'[d.getDay()]}요일 <span class="badge">${dday(day)}</span></div>`;
+  } else $('big').textContent = '날짜를 입력해 주세요';
+  const found = list.filter(e => e.date === day).sort((a,b) => a.grade - b.grade);
+  $('info').hidden = !day && !status;
+  $('info').innerHTML = status ? `<p class="empty">${status}</p>` :
+    `<h2>이날의 수행평가 ${found.length}개</h2>` + (found.length ? found.map(e => {
+      const items = String(e.materials || '').split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+      return `<article class="g${Number(e.grade)}">
+      <span class="badge">${Number(e.grade)}학년</span><h3>${esc(e.subject)}</h3>
+      <dl><dt>평가 범위</dt><dd>${esc(e.range)}</dd><dt>준비물</dt><dd>${items.map(x => `<span class="item">${esc(x)}</span>`).join('') || '없음'}</dd>${e.note ? `<dt>안내</dt><dd>${esc(e.note)}</dd>` : ''}</dl>
+      ${isAdmin ? `<div class="row"><button type="button" data-edit="${esc(e.id)}">수정</button><button type="button" data-del="${esc(e.id)}">삭제</button></div>` : ''}
+    </article>`; }).join('') : '<p class="empty">이 날은 수행평가가 없어요.</p>');
+}
+
+function toggleOther(){
+  const on = form.elements.subject.value === '기타';
+  $('otherBox').hidden = !on;
+  form.elements.other.required = on;
+}
+form.elements.subject.addEventListener('change', toggleOther);
+
+function reset(){
+  editId = null; form.reset(); toggleOther();
+  $('save').textContent = '등록하기'; $('cancel').hidden = true;
+}
+
+$('date').addEventListener('input', render);
+$('cancel').addEventListener('click', reset);
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.g !== undefined){ grade = Number(d.g); try { localStorage.setItem('grade', grade); } catch(e) {} }
+  else if (d.d) $('date').value = d.d;
+  else if (d.step) $('date').value = shift($('date').value || today, Number(d.step));
+  else if (d.edit){
+    const e = events.find(x => x.id === d.edit);
+    if (!e) return;
+    editId = e.id;
+    ['date','grade','range','materials','note'].forEach(k => form.elements[k].value = e[k] ?? '');
+    const sel = form.elements.subject, listed = [...sel.options].some(o => o.value && o.value === e.subject);
+    sel.value = listed ? e.subject : '기타';
+    form.elements.other.value = listed ? '' : e.subject ?? '';
+    toggleOther();
+    $('save').textContent = '수정 저장'; $('cancel').hidden = false;
+    $('admin').open = true; $('admin').scrollIntoView({behavior:'smooth'});
+    return;
+  } else if (d.del){
+    if (!b.dataset.sure){ b.dataset.sure = 1; b.textContent = '한 번 더 누르면 삭제'; return; }
+    try { await col.doc(d.del).delete(); if (editId === d.del) reset(); }
+    catch(e) { b.textContent = '삭제 실패'; }
+    return;
+  } else return;
+  render();
+});
+
+form.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const data = Object.fromEntries(new FormData(form));
+  data.grade = Number(data.grade);
+  if (data.subject === '기타') data.subject = data.other.trim() || '기타';
+  delete data.other;
+  $('save').disabled = true; $('msg').textContent = '저장 중…';
+  try {
+    if (editId) await col.doc(editId).set(data); else await col.add(data);
+    $('date').value = data.date; reset(); $('msg').textContent = '저장했어요.'; render();
+  } catch(e) { $('msg').textContent = '저장하지 못했어요. 권한과 인터넷 연결을 확인해 주세요.'; }
+  $('save').disabled = false;
+});
+
+const rform = $('rform');
+let mine = null, results = [];
+rform.elements.subject.innerHTML = form.elements.subject.innerHTML;
+function toggleR(){
+  const on = rform.elements.subject.value === '기타';
+  $('rOtherBox').hidden = !on;
+  rform.elements.other.required = on;
+}
+rform.elements.subject.addEventListener('change', toggleR);
+
+const pct = (a,b) => Math.round(a / b * 100);
+function report(){
+  if (!results.length){ $('report').innerHTML = '<p class="empty">결과를 등록하면 총점과 부족한 점을 알려드려요.</p>'; return; }
+  const sum = k => Math.round(results.reduce((n,r) => n + r[k], 0) * 100) / 100;
+  const by = {};
+  results.forEach(r => { const g = by[r.subject] ||= {score:0, max:0, memos:[]}; g.score += r.score; g.max += r.max; if (r.memo) g.memos.push(r.memo); });
+  const weak = Object.entries(by).filter(([,g]) => g.score / g.max < .8).sort((a,b) => a[1].score/a[1].max - b[1].score/b[1].max);
+  const memos = g => g.memos.map(m => `<span class="item">${esc(m)}</span>`).join('');
+  $('report').innerHTML = `<h2>총점 ${sum('score')} / ${sum('max')}점 (${pct(sum('score'),sum('max'))}%)</h2>
+    <h2>부족한 점</h2>` + (weak.length ? weak.map(([s,g]) => `<p><b>${esc(s)}</b> ${pct(g.score,g.max)}%: 만점까지 ${Math.round((g.max-g.score)*100)/100}점 부족해요.<br>${memos(g)}</p>`).join('') : '<p>모든 과목이 80% 이상이에요. 잘하고 있어요!</p>') +
+    '<h2>등록한 결과</h2>' + results.map(r => `<div class="next"><span>${esc(r.subject)} ${esc(r.title)}<small>${r.score} / ${r.max}점${r.memo ? ', ' + esc(r.memo) : ''}</small></span><button type="button" data-rdel="${esc(r.id)}">삭제</button></div>`).join('');
+}
+
+rform.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const f = Object.fromEntries(new FormData(rform));
+  const data = {subject: f.subject === '기타' ? f.other.trim() || '기타' : f.subject, title: f.title.trim(), score: Number(f.score), max: Number(f.max), memo: f.memo.trim()};
+  if (data.score > data.max){ $('rmsg').textContent = '받은 점수가 만점보다 클 수 없어요.'; return; }
+  $('rsave').disabled = true;
+  try { await mine.add(data); rform.reset(); toggleR(); $('rmsg').textContent = '등록했어요.'; }
+  catch(e) { $('rmsg').textContent = '저장하지 못했어요. 참여 권한과 인터넷 연결을 확인해 주세요.'; }
+  $('rsave').disabled = false;
+});
+$('report').addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-rdel]');
+  if (!b) return;
+  if (!b.dataset.sure){ b.dataset.sure = 1; b.textContent = '한 번 더 누르면 삭제'; return; }
+  try { await mine.doc(b.dataset.rdel).delete(); } catch(e) { b.textContent = '삭제 실패'; }
+});
+
+async function start(){
+  render();
+  const db = await window.claude?.use('db');
+  if (!db){ status = '일정을 불러올 수 없어요. 로그인한 상태로 게시된 링크에서 열어 주세요.'; return render(); }
+  const user = await window.claude.use('user');
+  isAdmin = (await user?.canEdit()) ?? false;
+  $('admin').hidden = !isAdmin;
+  col = db.collection('events');
+  const uid = await user?.id();
+  if (uid){
+    mine = db.collection(`data/users/${uid}`);
+    $('my').hidden = false;
+    mine.onSnapshot(snap => {
+      results = snap.docs.map(x => ({...x.data(), id: x.id}));
+      report();
+    }, () => { $('report').innerHTML = '<p class="empty">기록을 불러오지 못했어요. 새로고침해 주세요.</p>'; });
+  }
+  col.onSnapshot(snap => {
+    events = snap.docs.map(x => ({...x.data(), id: x.id}));
+    status = ''; render();
+  }, () => { status = '일정을 불러오지 못했어요. 새로고침해 주세요.'; render(); });
+}
+start();
+</script>
+</body>
+</html>
